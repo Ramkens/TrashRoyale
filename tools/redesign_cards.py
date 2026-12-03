@@ -8,6 +8,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "tools/card_src")
 OUT = os.path.join(ROOT, "Assets/Resources/CardArt")
 S = 2  # supersampling for smooth edges
+# photos that should fill the card: id -> horizontal point to keep (0 left .. 1 right)
+FOCUS = {"pig": 0.3}
 
 # kind -> (frame light, frame dark, label)
 KINDS = {
@@ -48,53 +50,37 @@ def make(card):
     light, dark, _ = KINDS.get(card.get("kind"), KINDS["Unit"])
     size = box(512, 768)
     img = Image.new("RGBA", size, (0, 0, 0, 0))
-    # bevelled frame: dark rim, gold edge, coloured band, inner shadow
-    layers = [
-        (0,  52, (20, 16, 30),    (20, 16, 30)),
-        (8,  46, (255, 232, 150), (170, 112, 36)),
-        (20, 38, light,           dark),
-        (34, 28, (20, 16, 30),    (20, 16, 30)),
-    ]
-    for inset, radius, top, bottom in layers:
+    # thin bevelled frame: dark rim, coloured metal, dark inner line
+    for inset, radius, top, bottom in [(0, 56, (22, 18, 32), (22, 18, 32)), (8, 50, light, dark),
+                                       (26, 36, (22, 18, 32), (22, 18, 32))]:
         m = mask(size, box(inset, inset, 511 - inset, 767 - inset), radius * S)
         img.paste(gradient(size, top, bottom), (0, 0), m)
 
     art = Image.open(os.path.join(SRC, card["id"] + ".png")).convert("RGB")
-    # blurred copy fills the tall window, the sharp picture sits on top almost uncropped
-    back = ImageOps.fit(art, box(432, 688), Image.LANCZOS).filter(ImageFilter.GaussianBlur(28 * S))
-    k = max(480 / art.width, 560 / art.height) if art.width < art.height else 480 / art.width
-    front = art.resize((round(art.width * k) * S, round(art.height * k) * S), Image.LANCZOS)
-    feather = Image.new("L", front.size, 255)
-    fd = ImageDraw.Draw(feather)
-    edge = 90 * S
-    for i in range(edge):
-        y = front.height - edge + i
-        fd.line([(0, y), (front.width, y)], fill=int(255 * (1 - i / edge)))
-    back.paste(front, ((back.width - front.width) // 2, 24 * S), feather)
+    w, h = 448, 704  # art window: the picture fills the whole card, no captions or shading
+    if card["id"] in FOCUS or art.width / art.height < 0.7:
+        pic = ImageOps.fit(art, box(w, h), Image.LANCZOS, centering=(FOCUS.get(card["id"], 0.5), 0.5))
+    else:
+        # square renders: blurred copy behind, sharp picture in the middle
+        pic = ImageOps.fit(art, box(w, h), Image.LANCZOS).filter(ImageFilter.GaussianBlur(28 * S))
+        k = 520 / art.width
+        front = art.resize((520 * S, round(art.height * k) * S), Image.LANCZOS)
+        feather = Image.new("L", front.size, 255)
+        fd = ImageDraw.Draw(feather)
+        edge = 70 * S
+        for i in range(edge):
+            a = int(255 * i / edge)
+            fd.line([(0, i), (front.width, i)], fill=a)
+            fd.line([(0, front.height - 1 - i), (front.width, front.height - 1 - i)], fill=a)
+        pic.paste(front, ((pic.width - front.width) // 2, (pic.height - front.height) // 2), feather)
     layer = Image.new("RGB", size)
-    layer.paste(back, box(40, 40))
-    if art.width / art.height < 0.7:  # picture already drawn for the card shape
-        layer.paste(ImageOps.fit(art, box(432, 688), Image.LANCZOS), box(40, 40))
-    window = mask(size, box(40, 40, 471, 727), 22 * S)
-    img.paste(layer, (0, 0), window)
-
-    # darken the bottom of the art so the name stays readable
-    alpha = Image.new("L", size, 0)
-    ad = ImageDraw.Draw(alpha)
-    for y in range(540 * S, 728 * S):
-        ad.line([(0, y), (size[0], y)], fill=int(235 * min(1.0, (y / S - 540) / 130)))
-    shade = Image.new("RGBA", size, (10, 8, 20, 255))
-    img.paste(shade, (0, 0), ImageChops.multiply(alpha, window))
+    layer.paste(pic, box(32, 32))
+    img.paste(layer, (0, 0), mask(size, box(32, 32, 479, 735), 30 * S))
 
     d = ImageDraw.Draw(img)
-    fs = 56
-    while d.textlength(card["displayName"], font=font(fs)) > 400 * S and fs > 24:
-        fs -= 2
-    d.text(box(256, 676), card["displayName"], font=font(fs), fill="white", anchor="mm",
-           stroke_width=5 * S, stroke_fill=(0, 0, 0))
-    drop(d, 72, 96, 64, (255, 255, 255))
-    drop(d, 72, 96, 55, (205, 52, 214))
-    d.text(box(72, 98), str(card["elixirCost"]), font=font(70), fill="white", anchor="mm",
+    drop(d, 76, 100, 66, (255, 255, 255))
+    drop(d, 76, 100, 57, (205, 52, 214))
+    d.text(box(76, 102), str(card["elixirCost"]), font=font(74), fill="white", anchor="mm",
            stroke_width=5 * S, stroke_fill=(60, 0, 70))
     img.resize((512, 768), Image.LANCZOS).save(os.path.join(OUT, card["id"] + ".png"))
 

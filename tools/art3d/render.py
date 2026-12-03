@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 NPM = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else ""
-MODELS = {"pig": (-55, (84, 150, 96)), "bomber": (0, (128, 82, 44)),
+MODELS = {"bomber": (0, (128, 82, 44)),
           "doge_mage": (-30, (96, 60, 150)), "imposter_hut": (35, (150, 60, 66))}
 
 class Handler(http.server.SimpleHTTPRequestHandler):
