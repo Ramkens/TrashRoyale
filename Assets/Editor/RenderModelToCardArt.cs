@@ -33,13 +33,6 @@ namespace TrashRoyale.EditorTools
             { "shrek",           "shrek"             },
             { "gigachad",        "gigachad"          },
             { "nyancat",         "nyancat"           },
-            { "capybara",        "capybara"          },
-            { "slender",         "slender"           },
-            { "streamer_girl",   "streamer_girl"     },
-            { "john_pork",       "john_pork"         },
-            { "pepe_mage",       "pepe_mage"         },
-            { "putin_cat",       "putin_cat"         },
-            { "ronald_siu",      "ronald_siu"        },
             { "imposter_hut",    "imposter_hut"      },
         };
 
