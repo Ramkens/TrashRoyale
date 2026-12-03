@@ -14,7 +14,7 @@ namespace TrashRoyale.Bootstrap
     {
         const int BattleTab = 2;
         static readonly string[] TabNames = { "НАГРАДЫ", "КАРТЫ", "БОЙ", "АРЕНЫ", "ПРОФИЛЬ" };
-        static readonly string[] TabIcons = { "crown", "shield", "crossed_swords", "trophy", "team" };
+        static readonly string[] TabIcons = { "tab_rewards", "tab_cards", "tab_battle", "tab_arenas", "tab_profile" };
 
         Canvas _canvas;
         PlayerProfile _profile;

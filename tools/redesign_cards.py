@@ -73,6 +73,8 @@ def make(card):
     back.paste(front, ((back.width - front.width) // 2, 24 * S), feather)
     layer = Image.new("RGB", size)
     layer.paste(back, box(40, 40))
+    if art.width / art.height < 0.7:  # picture already drawn for the card shape
+        layer.paste(ImageOps.fit(art, box(432, 688), Image.LANCZOS), box(40, 40))
     window = mask(size, box(40, 40, 471, 727), 22 * S)
     img.paste(layer, (0, 0), window)
 

@@ -42,7 +42,7 @@ namespace TrashRoyale.Menu
 
             var face = MenuKit.Button(page, "", MenuKit.Gold, MenuKit.GoldEdge, 0.18f, 0.15f, 0.82f, 0.30f,
                 () => MatchmakingOverlay.Open(canvas, profile), "card_play");
-            var icon = UIFactory.MakeIcon(face.transform, "Icons/crossed_swords", new Vector2(80, 80));
+            var icon = UIFactory.MakeIcon(face.transform, "Icons/tab_battle", new Vector2(80, 80));
             UIFactory.Place(icon, 0.36f, 0.50f, 0.64f, 0.94f);
             MenuKit.Label(face.transform, "В БОЙ!", 84, Color.white, TextAnchor.MiddleCenter, 0.05f, 0.04f, 0.95f, 0.52f);
             face.transform.parent.gameObject.name = "BattleButton";
