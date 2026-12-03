@@ -37,6 +37,13 @@ namespace TrashRoyale.UI
             go.AddComponent<RectTransform>();
             var img = go.AddComponent<Image>();
             img.color = color;
+            // Every popup window is called "Panel": round it and animate it in.
+            if (name == "Panel")
+            {
+                img.sprite = Rounded;
+                img.type = Image.Type.Sliced;
+                go.AddComponent<PopIn>();
+            }
             return img;
         }
 
@@ -104,6 +111,7 @@ namespace TrashRoyale.UI
             }
             var btn = go.AddComponent<Button>();
             btn.targetGraphic = img;
+            go.AddComponent<PressScale>();
             if (onClick != null) btn.onClick.AddListener(onClick);
             var colors = btn.colors;
             colors.normalColor = Color.white;
@@ -293,6 +301,37 @@ namespace TrashRoyale.UI
             slider.handleRect = null;
             slider.transition = Selectable.Transition.None;
             return slider;
+        }
+    }
+
+    /// <summary>Short "pop" when a window appears.</summary>
+    public class PopIn : MonoBehaviour
+    {
+        float _t;
+        void OnEnable() { _t = 0f; transform.localScale = Vector3.one * 0.85f; }
+        void Update()
+        {
+            if (_t >= 1f) return;
+            _t = Mathf.Min(1f, _t + Time.unscaledDeltaTime / 0.18f);
+            float k = 1f - (1f - _t) * (1f - _t);
+            transform.localScale = Vector3.one * Mathf.Lerp(0.85f, 1f, k);
+        }
+    }
+
+    /// <summary>Buttons shrink a little while held down.</summary>
+    public class PressScale : MonoBehaviour,
+        UnityEngine.EventSystems.IPointerDownHandler,
+        UnityEngine.EventSystems.IPointerUpHandler,
+        UnityEngine.EventSystems.IPointerExitHandler
+    {
+        float _target = 1f;
+        public void OnPointerDown(UnityEngine.EventSystems.PointerEventData e) { _target = 0.94f; }
+        public void OnPointerUp(UnityEngine.EventSystems.PointerEventData e) { _target = 1f; }
+        public void OnPointerExit(UnityEngine.EventSystems.PointerEventData e) { _target = 1f; }
+        void Update()
+        {
+            float s = Mathf.MoveTowards(transform.localScale.x, _target, Time.unscaledDeltaTime * 1.2f);
+            transform.localScale = new Vector3(s, s, 1f);
         }
     }
 }

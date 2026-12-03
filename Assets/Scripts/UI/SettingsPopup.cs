@@ -43,9 +43,6 @@ namespace TrashRoyale.UI
             prt.anchorMin = new Vector2(0.05f, 0.10f);
             prt.anchorMax = new Vector2(0.95f, 0.92f);
             prt.offsetMin = prt.offsetMax = Vector2.zero;
-            var bg = UIFactory.LoadSprite("UI/menu_bg");
-            if (bg != null) { panel.sprite = bg; panel.color = new Color(1f, 1f, 1f, 0.55f); }
-
             var title = UIFactory.MakeText(panel.transform, "Title", "НАСТРОЙКИ", 60, TextAnchor.MiddleCenter);
             var trt = title.GetComponent<RectTransform>();
             trt.anchorMin = new Vector2(0, 0.90f);

@@ -100,11 +100,18 @@ namespace TrashRoyale.Bootstrap
 
         void BuildBackground()
         {
-            var bg = UIFactory.MakePanel(_canvas.transform, "BG", new Color(0.05f, 0.06f, 0.12f));
+            var bg = UIFactory.MakePanel(_canvas.transform, "BG", Color.white);
             bg.raycastTarget = false;
             UIFactory.Place(bg, 0f, 0f, 1f, 1f);
-            var glow = UIFactory.MakeBox(_canvas.transform, "Glow", new Color(0.16f, 0.24f, 0.50f, 0.55f), -0.1f, 0.55f, 1.1f, 1.05f);
-            glow.raycastTarget = false;
+
+            // Smooth vertical gradient generated in code.
+            var tex = new Texture2D(1, 64, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            var bottom = new Color(0.04f, 0.04f, 0.10f);
+            var top = new Color(0.20f, 0.30f, 0.66f);
+            for (int y = 0; y < 64; y++) tex.SetPixel(0, y, Color.Lerp(bottom, top, y / 63f));
+            tex.Apply();
+            bg.sprite = Sprite.Create(tex, new Rect(0, 0, 1, 64), new Vector2(0.5f, 0.5f), 100f);
         }
 
         Button AddButton(Image target, System.Action onClick, string sfx = "click")
@@ -129,6 +136,7 @@ namespace TrashRoyale.Bootstrap
             top.GetComponent<RectTransform>().offsetMin = new Vector2(0f, 12f);
             top.raycastTarget = false;
             AddButton(shadow, onClick, sfx);
+            shadow.gameObject.AddComponent<PressScale>();
             return top;
         }
 
@@ -194,16 +202,24 @@ namespace TrashRoyale.Bootstrap
             var frame = UIFactory.MakeBox(_canvas.transform, "ArenaCard", Surface, 0.05f, 0.62f, 0.95f, 0.885f);
             AddButton(frame, () => RoadToGloryPopup.Open(_canvas.transform, _profile));
 
-            var art = UIFactory.MakePanel(frame.transform, "Art", Color.white);
+            // The window clips the picture so it fills the card edge to edge.
+            var window = UIFactory.MakePanel(frame.transform, "Window", new Color(0f, 0f, 0f, 0.3f));
+            window.raycastTarget = false;
+            UIFactory.Place(window, 0.025f, 0.2f, 0.975f, 0.965f);
+            window.gameObject.AddComponent<RectMask2D>();
+
+            var art = UIFactory.MakePanel(window.transform, "Art", Color.white);
             art.raycastTarget = false;
-            UIFactory.Place(art, 0.03f, 0.2f, 0.97f, 0.96f);
+            UIFactory.Place(art, 0f, 0f, 1f, 1f);
             Texture2D tex = !string.IsNullOrEmpty(theme.ThumbnailKey)
                 ? Resources.Load<Texture2D>("ArenaThumbs/" + theme.ThumbnailKey)
                 : null;
             if (tex != null)
             {
                 art.sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
-                art.preserveAspect = true;
+                var fill = art.gameObject.AddComponent<AspectRatioFitter>();
+                fill.aspectRatio = (float)tex.width / tex.height;
+                fill.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
             }
             else
             {
