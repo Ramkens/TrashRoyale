@@ -1,6 +1,10 @@
 # Credits
 
-## Icons and spell/building card pictures
+## Unit and building card pictures
+Pictures supplied by the project owner (collected from the internet). Their authors and licences are not recorded:
+check the rights before publishing the game.
+
+## Icons and spell card pictures
 Icons from [game-icons.net](https://game-icons.net) by their authors (Lorc, Delapouite and contributors),
 licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Colours and outlines were changed.
 

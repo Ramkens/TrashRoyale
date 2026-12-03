@@ -9,8 +9,7 @@ from playwright.sync_api import sync_playwright
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 NPM = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else ""
-MODELS = {"bomber": (0, (128, 82, 44)),
-          "doge_mage": (-30, (96, 60, 150)), "imposter_hut": (35, (150, 60, 66))}
+MODELS = {}  # every unit and building card now uses a photo in tools/card_src
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def translate_path(self, path):

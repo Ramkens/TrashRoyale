@@ -10,9 +10,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 ICONS = json.load(open(os.path.join(sys.argv[1], "node_modules/@iconify-json/game-icons/icons.json")))["icons"]
 # card id -> (icon, background, light colour, dark colour)
 CARDS = {
-    "cannon": ("cannon", (80, 96, 122), "#f4f6ff", "#8d97b5"),
-    "tesla": ("tesla-coil", (48, 60, 130), "#d8f6ff", "#36b6ff"),
-    "totem": ("totem-head", (40, 110, 74), "#fff0b8", "#d08a2c"),
     "fireball": ("burning-meteor", (140, 46, 30), "#fff27a", "#ff6a00"),
     "shawarma_poison": ("poison-cloud", (60, 70, 40), "#e6ff8a", "#46b520"),
     "freeze_spell": ("snowflake-1", (30, 84, 150), "#ffffff", "#7fd4ff"),

@@ -9,7 +9,7 @@ SRC = os.path.join(ROOT, "tools/card_src")
 OUT = os.path.join(ROOT, "Assets/Resources/CardArt")
 S = 2  # supersampling for smooth edges
 # photos that should fill the card: id -> horizontal point to keep (0 left .. 1 right)
-FOCUS = {"pig": 0.3}
+FOCUS = {"pig": 0.3, "totem": 0.5, "knight": 0.5, "pocoyo": 0.5, "amongus": 0.5, "cheems": 0.5, "shrek": 0.5, "gigachad": 0.5, "nyancat": 0.5, "bomber": 0.5, "doge_mage": 0.5, "cannon": 0.5, "tesla": 0.5, "imposter_hut": 0.5}
 
 # kind -> (frame light, frame dark, label)
 KINDS = {
