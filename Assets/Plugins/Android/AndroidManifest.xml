@@ -14,23 +14,7 @@
             </intent-filter>
             <meta-data android:name="unityplayer.UnityActivity" android:value="true" />
 
-            <!-- Deep link: trashroyale://join/CODE -->
-            <intent-filter android:autoVerify="false">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="trashroyale" android:host="join" />
-            </intent-filter>
 
-            <!-- Universal link: https://trashroyale-relay.onrender.com/join/CODE -->
-            <intent-filter android:autoVerify="false">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https"
-                      android:host="trashroyale-relay.onrender.com"
-                      android:pathPrefix="/join/" />
-            </intent-filter>
         </activity>
     </application>
 </manifest>

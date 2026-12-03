@@ -50,7 +50,7 @@ namespace TrashRoyale.Bootstrap
                     var req = BattleLauncher.Pending;
                     if (req != null)
                     {
-                        bb.isPvE = req.isPvE;
+                        bb.ranked = req.ranked;
                         bb.playerDeck = req.playerDeck;
                         bb.enemyDeck = req.enemyDeck;
                         bb.botName = req.botName;

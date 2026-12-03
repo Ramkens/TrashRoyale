@@ -14,7 +14,7 @@ namespace TrashRoyale.Bootstrap
 {
     public class BattleBootstrap : MonoBehaviour
     {
-        public bool isPvE = true;
+        public bool ranked;
         public List<string> playerDeck;
         public List<string> enemyDeck;
         public string botName = "Bot";
@@ -47,7 +47,7 @@ namespace TrashRoyale.Bootstrap
                 if (playerDeck == null || playerDeck.Count != 8) playerDeck = new List<string>(profile.deck);
                 if (enemyDeck == null || enemyDeck.Count != 8) enemyDeck = SampleEnemyDeck();
 
-                match.InitMatch(playerDeck, enemyDeck, isPvE);
+                match.InitMatch(playerDeck, enemyDeck);
 
                 _hud = UIBattleHud.Build(Camera.main);
                 match.OnMatchEnded += OnMatchEnded;
@@ -57,16 +57,8 @@ namespace TrashRoyale.Bootstrap
                 var intro = MatchIntroOverlay.Build();
                 intro.StartIntro();
 
-                if (isPvE)
-                {
-                    _bot = matchGo.AddComponent<BotController>();
-                    _bot.Difficulty = botDifficulty;
-                }
-                else
-                {
-                    var net = matchGo.GetComponent<TrashRoyale.Net.NetMatchSync>() ?? matchGo.AddComponent<TrashRoyale.Net.NetMatchSync>();
-                    net.AttachTo(match);
-                }
+                _bot = matchGo.AddComponent<BotController>();
+                _bot.Difficulty = botDifficulty;
 
                 AudioManager.PlayMusic("battle_music", 0.32f);
             }
@@ -229,29 +221,22 @@ namespace TrashRoyale.Bootstrap
             int playerCrowns = match != null ? match.PlayerCrowns : 0;
             int enemyCrowns = match != null ? match.EnemyCrowns : 0;
             bool won = winner == Team.Player;
-            // Practice (isPvE) is for warm-up against bots - it doesn't move
-            // wins/losses or trophies. Online (PvP) updates the win/loss
-            // tally for achievements but keeps trophies untouched (the
-            // ladder is purely cosmetic in this build).
-            if (won)
+            // Only matchmade battles move trophies; training is just practice.
+            int before = profile.trophies;
+            if (ranked)
             {
-                if (!isPvE) profile.RecordWin(0);
-                AudioManager.PlayOneShot("victory", Vector3.zero);
-                _hud.ShowEndScreen("ПОБЕДА!");
+                if (won) profile.RecordWin(trophyDelta);
+                else profile.RecordLoss(20);
             }
-            else
-            {
-                if (!isPvE) profile.RecordLoss(0);
-                AudioManager.PlayOneShot("defeat", Vector3.zero);
-                _hud.ShowEndScreen("ПОРАЖЕНИЕ");
-            }
+            AudioManager.PlayOneShot(won ? "victory" : "defeat", Vector3.zero);
+            _hud.ShowEndScreen(won, playerCrowns, enemyCrowns, profile.trophies - before);
             profile.totalCrownsScored += playerCrowns;
             var stats = new MatchResultStats
             {
                 wonMatch = won,
                 playerCrowns = playerCrowns,
                 enemyCrowns = enemyCrowns,
-                wasPvE = isPvE,
+                wasPvE = !ranked,
                 trophiesAfter = profile.trophies,
                 winsAfter = profile.wins,
                 lossesAfter = profile.losses,

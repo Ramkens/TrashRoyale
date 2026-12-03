@@ -299,31 +299,30 @@ namespace TrashRoyale.UI
             point = Vector3.zero; return false;
         }
 
-        public void ShowEndScreen(string msg)
+        public void ShowEndScreen(bool won, int crowns, int enemyCrowns, int trophyDelta)
         {
             if (_endScreen != null) Destroy(_endScreen);
-            _endScreen = UIFactory.MakePanel(transform, "EndScreen", new Color(0, 0, 0, 0.85f)).gameObject;
-            var rt = _endScreen.GetComponent<RectTransform>();
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = Vector2.zero;
-            rt.offsetMax = Vector2.zero;
+            var dim = UIFactory.MakePanel(transform, "EndScreen", new Color(0, 0, 0, 0.85f));
+            _endScreen = dim.gameObject;
+            UIFactory.Place(dim, 0f, 0f, 1f, 1f);
+            var panel = UIFactory.MakePanel(_endScreen.transform, "Panel", TrashRoyale.Menu.MenuKit.Surface);
+            UIFactory.Place(panel, 0.08f, 0.28f, 0.92f, 0.74f);
 
-            _endText = UIFactory.MakeText(_endScreen.transform, "End", msg, 80, TextAnchor.MiddleCenter);
-            var trt = _endText.GetComponent<RectTransform>();
-            trt.anchorMin = new Vector2(0.1f, 0.55f);
-            trt.anchorMax = new Vector2(0.9f, 0.85f);
-            trt.offsetMin = trt.offsetMax = Vector2.zero;
-            _endText.color = new Color(1f, 0.9f, 0.3f);
-
-            var btn = UIFactory.MakeButton(_endScreen.transform, "Continue", "В меню", () =>
+            _endText = TrashRoyale.Menu.MenuKit.Label(panel.transform, won ? "ПОБЕДА!" : "ПОРАЖЕНИЕ", 90,
+                won ? TrashRoyale.Menu.MenuKit.Gold : TrashRoyale.Menu.MenuKit.Red, TextAnchor.MiddleCenter, 0.05f, 0.74f, 0.95f, 0.96f);
+            for (int i = 0; i < 3; i++)
             {
-                UnityEngine.SceneManagement.SceneManager.LoadScene("Main");
-            });
-            var brt = btn.GetComponent<RectTransform>();
-            brt.anchorMin = new Vector2(0.25f, 0.25f);
-            brt.anchorMax = new Vector2(0.75f, 0.4f);
-            brt.offsetMin = brt.offsetMax = Vector2.zero;
+                var crown = UIFactory.MakeIcon(panel.transform, "Crown" + i, "Icons/crown", new Vector2(120, 120));
+                UIFactory.Place(crown, 0.12f + i * 0.27f, 0.50f, 0.34f + i * 0.27f, 0.72f);
+                crown.color = i < crowns ? TrashRoyale.Menu.MenuKit.Gold : new Color(0.3f, 0.3f, 0.36f);
+                if (i < crowns) crown.gameObject.AddComponent<TrashRoyale.Menu.Pulse>().Amount = 0.08f;
+            }
+            string result = crowns + " : " + enemyCrowns;
+            if (trophyDelta != 0) result += "     кубки " + (trophyDelta > 0 ? "+" : "") + trophyDelta;
+            TrashRoyale.Menu.MenuKit.Label(panel.transform, result, 46, Color.white, TextAnchor.MiddleCenter, 0.05f, 0.34f, 0.95f, 0.46f);
+
+            TrashRoyale.Menu.MenuKit.Button(panel.transform, "В МЕНЮ", TrashRoyale.Menu.MenuKit.Gold, TrashRoyale.Menu.MenuKit.GoldEdge,
+                0.2f, 0.08f, 0.8f, 0.27f, () => UnityEngine.SceneManagement.SceneManager.LoadScene("Main"));
         }
     }
 }

@@ -59,10 +59,12 @@ namespace TrashRoyale.Audio
             I = go.AddComponent<AudioManager>();
             I._musicSource = go.AddComponent<AudioSource>();
             I._musicSource.loop = true;
+            I.SfxVolume = PlayerPrefs.GetFloat("vol.sfx", I.SfxVolume);
+            I.MusicVolume = PlayerPrefs.GetFloat("vol.music", I.MusicVolume);
             I._musicSource.volume = I.MusicVolume;
             I._sfxSource = go.AddComponent<AudioSource>();
             I._sfxSource.spatialBlend = 0f;
-            I._sfxSource.volume = I.SfxVolume;
+            I._sfxSource.volume = 1f; // per-clip volume already includes SfxVolume
             I.Preload();
         }
 
@@ -89,14 +91,30 @@ namespace TrashRoyale.Audio
                 if (I._musicSource.clip != clip)
                 {
                     I._musicSource.clip = clip;
-                    I._musicSource.volume = volume >= 0f ? volume : I.MusicVolume;
+                    I._musicSource.volume = volume >= 0f ? volume * I.MusicVolume * 2f : I.MusicVolume;
                     I._musicSource.Play();
                 }
                 else
                 {
-                    I._musicSource.volume = volume >= 0f ? volume : I.MusicVolume;
+                    I._musicSource.volume = volume >= 0f ? volume * I.MusicVolume * 2f : I.MusicVolume;
                 }
             }
+        }
+
+        public static void SetSfxVolume(float v)
+        {
+            Boot();
+            I.SfxVolume = v;
+            I._sfxSource.volume = 1f; // per-clip volume already includes SfxVolume
+            PlayerPrefs.SetFloat("vol.sfx", v);
+        }
+
+        public static void SetMusicVolume(float v)
+        {
+            Boot();
+            I.MusicVolume = v;
+            I._musicSource.volume = v;
+            PlayerPrefs.SetFloat("vol.music", v);
         }
 
         public static void StopMusic()

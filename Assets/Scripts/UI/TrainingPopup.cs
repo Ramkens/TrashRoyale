@@ -137,7 +137,7 @@ namespace TrashRoyale.UI
             var bot = BotLadder.PickFor(profile.trophies);
             BattleLauncher.Pending = new BattleLauncher.Request
             {
-                isPvE = true,
+                ranked = false,
                 playerDeck = new List<string>(profile.deck),
                 enemyDeck = bot.deck,
                 botName = bot.name + " [" + tier.title + "]",

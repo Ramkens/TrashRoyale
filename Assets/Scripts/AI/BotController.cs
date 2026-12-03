@@ -14,7 +14,6 @@ namespace TrashRoyale.AI
         {
             var match = MatchManager.I;
             if (match == null || match.Phase == MatchPhase.Ended || match.Phase == MatchPhase.Countdown) return;
-            if (!match.IsLocalPvE) return;
 
             _decisionCooldown -= Time.deltaTime;
             if (_decisionCooldown > 0f) return;

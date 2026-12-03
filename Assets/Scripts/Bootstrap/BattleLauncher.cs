@@ -7,14 +7,12 @@ namespace TrashRoyale.Bootstrap
     {
         public class Request
         {
-            public bool isPvE = true;
+            public bool ranked;
             public List<string> playerDeck;
             public List<string> enemyDeck;
             public string botName = "Bot";
             public float botDifficulty = 0.5f;
             public int trophyDelta = 30;
-            public string netRoomCode;
-            public bool netHost;
             // Visual identity for the opponent shown in the match-start
             // banner reveal. Defaults are sane fallbacks when the bot
             // ladder doesn't supply them (e.g. legacy callers).
