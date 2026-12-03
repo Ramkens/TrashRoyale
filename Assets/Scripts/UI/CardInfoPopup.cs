@@ -34,31 +34,15 @@ namespace TrashRoyale.UI
             prt.anchorMin = new Vector2(0.08f, 0.18f);
             prt.anchorMax = new Vector2(0.92f, 0.82f);
             prt.offsetMin = prt.offsetMax = Vector2.zero;
-            var bgSp = UIFactory.LoadSprite("UI/menu_bg");
-            if (bgSp != null) { panel.sprite = bgSp; panel.color = new Color(1f, 1f, 1f, 0.55f); }
+            panel.sprite = UIFactory.Rounded;
+            panel.type = Image.Type.Sliced;
 
             // Card art (top half)
             var art = UIFactory.MakeCardArt(panel.transform, c.id);
             var art_rt = art.GetComponent<RectTransform>();
-            art_rt.anchorMin = new Vector2(0.1f, 0.5f);
-            art_rt.anchorMax = new Vector2(0.9f, 0.95f);
+            art_rt.anchorMin = new Vector2(0.1f, 0.44f);
+            art_rt.anchorMax = new Vector2(0.9f, 0.97f);
             art_rt.offsetMin = art_rt.offsetMax = Vector2.zero;
-
-            // Name
-            var name = UIFactory.MakeText(panel.transform, "Name", c.displayName, 56, TextAnchor.MiddleCenter);
-            var nrt = name.GetComponent<RectTransform>();
-            nrt.anchorMin = new Vector2(0.05f, 0.42f);
-            nrt.anchorMax = new Vector2(0.95f, 0.5f);
-            nrt.offsetMin = nrt.offsetMax = Vector2.zero;
-            name.color = Color.white;
-
-            // Elixir cost (with droplet icon)
-            var elixir = UIFactory.MakeText(panel.transform, "Elixir", c.elixirCost.ToString(), 70, TextAnchor.MiddleCenter);
-            var ert = elixir.GetComponent<RectTransform>();
-            ert.anchorMin = new Vector2(0.06f, 0.83f);
-            ert.anchorMax = new Vector2(0.22f, 0.98f);
-            ert.offsetMin = ert.offsetMax = Vector2.zero;
-            elixir.color = new Color(1f, 0.55f, 0.95f, 1f);
 
             // Description
             var desc = UIFactory.MakeText(panel.transform, "Desc", c.description, 30, TextAnchor.UpperCenter);

@@ -13,8 +13,18 @@ namespace TrashRoyale.UI
             get
             {
                 if (_font != null) return _font;
-                _font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-                if (_font == null) _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                // Unity 2022.3+ replaced "Arial.ttf" with "LegacyRuntime.ttf"
+                // and the old name now THROWS instead of returning null,
+                // which previously aborted any popup that called MakeText
+                // (Road of Glory was the visible victim — empty panel).
+                // Try LegacyRuntime first, fall back to Arial for older Unity,
+                // then to OS Arial as last resort.
+                try { _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); } catch { }
+                if (_font == null)
+                {
+                    try { _font = Resources.GetBuiltinResource<Font>("Arial.ttf"); } catch { }
+                }
+                if (_font == null) _font = Font.CreateDynamicFontFromOSFont("Arial", 16);
                 return _font;
             }
         }
@@ -156,6 +166,51 @@ namespace TrashRoyale.UI
             if (sp != null) { img.sprite = sp; img.preserveAspect = true; }
             else img.color = new Color(1, 1, 1, 0.3f);
             return img;
+        }
+
+        static Sprite _rounded;
+        /// <summary>White 9-sliced rounded rectangle, generated in code; tint it via Image.color.</summary>
+        public static Sprite Rounded
+        {
+            get
+            {
+                if (_rounded != null) return _rounded;
+                const int size = 96, radius = 32;
+                var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                tex.wrapMode = TextureWrapMode.Clamp;
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float dx = Mathf.Max(radius - (x + 0.5f), (x + 0.5f) - (size - radius), 0f);
+                        float dy = Mathf.Max(radius - (y + 0.5f), (y + 0.5f) - (size - radius), 0f);
+                        float a = Mathf.Clamp01(radius - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f);
+                        tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                    }
+                }
+                tex.Apply();
+                _rounded = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f),
+                    100f, 0, SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
+                return _rounded;
+            }
+        }
+
+        /// <summary>Rounded panel stretched between two anchor points of its parent.</summary>
+        public static Image MakeBox(Transform parent, string name, Color color, float xMin, float yMin, float xMax, float yMax)
+        {
+            var img = MakePanel(parent, name, color);
+            img.sprite = Rounded;
+            img.type = Image.Type.Sliced;
+            Place(img, xMin, yMin, xMax, yMax);
+            return img;
+        }
+
+        public static void Place(Component target, float xMin, float yMin, float xMax, float yMax)
+        {
+            var rt = target.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(xMin, yMin);
+            rt.anchorMax = new Vector2(xMax, yMax);
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
         }
 
         public static Image MakeCardArt(Transform parent, string cardId)

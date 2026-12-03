@@ -28,23 +28,21 @@ namespace TrashRoyale.Match
         // the real glTF prefab instead of the primitive fallback.
         static readonly Dictionary<string, string> PrefabName = new()
         {
-            { "knight",          "knight"          },
-            { "pig",             "pig"             },
-            { "skibidi",         "skibidi_cameraman" },
-            { "pocoyo",          "pocoyo"          },
-            { "amongus",         "amongus"         },
-            { "cheems",          "cheems"          },
-            { "shrek",           "shrek"           },
-            { "gigachad",        "gigachad"        },
-            { "nyancat",         "nyancat"         },
-            { "capybara",        "capybara"        },
-            { "skuf",            "skuf"            },
-            { "slender",         "slender"         },
-            { "streamer_girl",   "streamer_girl"   },
-            { "john_pork",       "john_pork"       },
-            { "pepe_mage",       "pepe_mage"       },
-            { "putin_cat",       "putin_cat"       },
-            { "ronald_siu",      "ronald_siu"      },
+            { "knight",              "knight"            },
+            { "pig",                 "pig"               },
+            { "skibidi",             "skibidi_cameraman" },
+            { "pocoyo",              "pocoyo"            },
+            { "amongus",             "amongus"           },
+            { "cheems",              "cheems"            },
+            { "shrek",               "shrek"             },
+            { "gigachad",            "gigachad"          },
+            { "nyancat",             "nyancat"           },
+            // Newly added meme cards: each maps to a freshly downloaded
+            // CC-BY Sketchfab mesh (≤30k triangles) staged under
+            // Resources/UnitGltf/<id>/scene.gltf. Without these entries
+            // the units rendered as the capsule + sphere fallback.
+            { "bomber",              "bomber"            },
+            { "doge_mage",           "doge_mage"         },
         };
 
         // Target world-space height in arena units (~meters). Towers are ~3.2u
@@ -134,7 +132,6 @@ namespace TrashRoyale.Match
         static readonly Dictionary<string, string> BuildingPrefabName = new()
         {
             { "imposter_hut",  "imposter_hut"  },
-            { "inferno_tower", "inferno_tower" },
         };
 
         public static GameObject InstantiateBuilding(CardData card)

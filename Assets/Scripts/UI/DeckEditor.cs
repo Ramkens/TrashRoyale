@@ -24,7 +24,7 @@ namespace TrashRoyale.UI
             rt.anchorMax = Vector2.one;
             rt.offsetMin = rt.offsetMax = Vector2.zero;
             var img = go.AddComponent<Image>();
-            img.color = new Color(0, 0, 0, 0.92f);
+            img.color = new Color(0.05f, 0.06f, 0.12f, 1f);
             img.raycastTarget = true;
 
             var ed = go.AddComponent<DeckEditor>();
@@ -54,7 +54,7 @@ namespace TrashRoyale.UI
             // Slots row
             var slotsPanel = UIFactory.MakePanel(transform, "Slots", new Color(0.05f, 0.08f, 0.18f, 0.92f));
             var sprt = slotsPanel.GetComponent<RectTransform>();
-            sprt.anchorMin = new Vector2(0.03f, 0.7f);
+            sprt.anchorMin = new Vector2(0.03f, 0.57f);
             sprt.anchorMax = new Vector2(0.97f, 0.87f);
             sprt.offsetMin = sprt.offsetMax = Vector2.zero;
             _slotsRoot = slotsPanel.transform;
@@ -65,7 +65,7 @@ namespace TrashRoyale.UI
             var libPanel = UIFactory.MakePanel(transform, "Library", new Color(0.04f, 0.05f, 0.12f, 0.92f));
             var lrt = libPanel.GetComponent<RectTransform>();
             lrt.anchorMin = new Vector2(0.03f, 0.13f);
-            lrt.anchorMax = new Vector2(0.97f, 0.69f);
+            lrt.anchorMax = new Vector2(0.97f, 0.56f);
             lrt.offsetMin = lrt.offsetMax = Vector2.zero;
             _gridRoot = libPanel.transform;
 
@@ -98,8 +98,6 @@ namespace TrashRoyale.UI
         void BuildSlotsRow()
         {
             for (int i = _slotsRoot.childCount - 1; i >= 0; i--) Destroy(_slotsRoot.GetChild(i).gameObject);
-            float pad = 0.012f;
-            float cellW = (1f - pad * 9f) / 8f;
             for (int i = 0; i < 8; i++)
             {
                 int idx = i;
@@ -108,17 +106,17 @@ namespace TrashRoyale.UI
                     () => SwapSlotWithLibrary(idx),
                     () => { if (card != null) CardInfoPopup.Open(transform, card); });
                 var crt = cell.GetComponent<RectTransform>();
-                crt.anchorMin = new Vector2(pad + idx * (cellW + pad), 0.05f);
-                crt.anchorMax = new Vector2(pad + idx * (cellW + pad) + cellW, 0.95f);
-                crt.offsetMin = crt.offsetMax = Vector2.zero;
+                float x = (i % 4) * 0.25f;
+                float y = i < 4 ? 0.5f : 0f;
+                UIFactory.Place(cell.transform, x + 0.005f, y + 0.01f, x + 0.245f, y + 0.99f * 0.5f);
             }
         }
 
         void BuildLibraryGrid()
         {
             for (int i = _gridRoot.childCount - 1; i >= 0; i--) Destroy(_gridRoot.GetChild(i).gameObject);
-            int columns = 4;
-            float padX = 0.015f, padY = 0.018f;
+            int columns = 5;
+            float padX = 0.01f, padY = 0.012f;
             float cellW = (1f - padX * (columns + 1)) / columns;
             int rows = (CardDatabase.All.Count + columns - 1) / columns;
             float cellH = (1f - padY * (rows + 1)) / Mathf.Max(rows, 1);
@@ -164,19 +162,11 @@ namespace TrashRoyale.UI
 
             if (c != null)
             {
+                // Cost and name are baked into the card image.
                 var art = UIFactory.MakeCardArt(go.transform, c.id);
-                var artRt = art.GetComponent<RectTransform>();
-                artRt.anchorMin = new Vector2(0.04f, 0.22f);
-                artRt.anchorMax = new Vector2(0.96f, 0.96f);
-                artRt.offsetMin = artRt.offsetMax = Vector2.zero;
-                if (!active) art.color = new Color(0.5f, 0.5f, 0.5f, 1f);
-
-                var costTxt = UIFactory.MakeText(go.transform, "Cost", c.elixirCost.ToString(), 32, TextAnchor.MiddleCenter);
-                var crrt = costTxt.GetComponent<RectTransform>();
-                crrt.anchorMin = new Vector2(0, 0);
-                crrt.anchorMax = new Vector2(1, 0.22f);
-                crrt.offsetMin = crrt.offsetMax = Vector2.zero;
-                costTxt.color = new Color(1f, 0.55f, 0.95f, 1f);
+                UIFactory.Place(art, 0f, 0f, 1f, 1f);
+                if (!active) art.color = new Color(0.45f, 0.45f, 0.45f, 1f);
+                img.color = new Color(0, 0, 0, 0);
             }
             else
             {
