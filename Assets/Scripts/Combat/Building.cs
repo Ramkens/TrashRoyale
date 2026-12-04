@@ -2,7 +2,6 @@ using UnityEngine;
 using TrashRoyale.Core;
 using TrashRoyale.Match;
 using TrashRoyale.Audio;
-using TrashRoyale.Util;
 
 namespace TrashRoyale.Combat
 {
@@ -27,7 +26,7 @@ namespace TrashRoyale.Combat
         float _lifetime;
         HpBar _hpBar;
         float _deployTimer;
-        Transform _deployRing;
+        LifeAnimator _anim;
         // Spawner-on-tick state for huts (Imposter Hut, Furnace).
         // When card.spawnOnTickInterval > 0 and card.spawnOnTickCardId is
         // non-empty, the building emits one unit at that cadence. The
@@ -60,23 +59,10 @@ namespace TrashRoyale.Combat
             {
                 _spawnBar = SpawnTickBar.Create(transform, new Color(1f, 0.85f, 0.2f), 2.95f, 1.4f);
             }
-            if (_deployTimer > 0f) BuildDeployRing();
+            _anim = GetComponent<LifeAnimator>();
+            if (_anim != null) _anim.Begin(this, _deployTimer);
+            DeployClock.Create(this, _deployTimer, 3.3f);
             AudioManager.PlayOneShot(card.voiceLine, transform.position, card.sfxVolume);
-        }
-
-        void BuildDeployRing()
-        {
-            var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            ring.name = "DeployRing";
-            DestroyImmediate(ring.GetComponent<Collider>());
-            ring.transform.SetParent(transform, false);
-            ring.transform.localScale = new Vector3(1.6f, 0.02f, 1.6f);
-            ring.transform.localPosition = new Vector3(0, 0.05f, 0);
-            ring.GetComponent<MeshRenderer>().sharedMaterial =
-                SafeShader.NewOpaqueMaterial(team == Team.Player
-                    ? new Color(0.4f, 0.7f, 1f, 0.8f)
-                    : new Color(1f, 0.4f, 0.4f, 0.8f));
-            _deployRing = ring.transform;
         }
 
         void OnDestroy() => CombatRegistry.Unregister(this);
@@ -103,15 +89,7 @@ namespace TrashRoyale.Combat
             if (_deployTimer > 0f)
             {
                 _deployTimer -= dt;
-                if (_deployTimer <= 0f && _deployRing != null)
-                {
-                    Destroy(_deployRing.gameObject);
-                    _deployRing = null;
-                }
-                else
-                {
-                    return;
-                }
+                if (_deployTimer > 0f) return;
             }
 
             if (_attackCd > 0f) _attackCd -= dt;
@@ -184,6 +162,7 @@ namespace TrashRoyale.Combat
         {
             if (_target == null || _target.isDead) return;
             AudioManager.PlayOneShot("tower_shoot", transform.position);
+            if (_anim != null) _anim.Strike();
             // Buildings are always ranged: spawn a projectile aimed at target.
             Projectile.Spawn(transform.position + Vector3.up * 1.0f, _target, card.damage, team);
         }

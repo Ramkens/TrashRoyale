@@ -7,114 +7,134 @@ using TrashRoyale.Core;
 namespace TrashRoyale.UI
 {
     /// <summary>
-    /// CR-style hand card. Just card art + elixir cost in a corner bubble. No
-    /// description box, no extra text overlay (the art already shows what it is).
-    /// During drag the slot fades out and a floating ghost follows the finger so the
-    /// player gets visual feedback that the drag is registered.
+    /// One card of the hand. Tap to select (it lifts and glows), tap again to
+    /// put it back, or drag it straight onto the arena. While there is not
+    /// enough elixir the card is grey and "fills up" from the bottom.
     /// </summary>
-    public class UICardSlot : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+    public class UICardSlot : MonoBehaviour, IPointerDownHandler, IPointerUpHandler,
+        IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         public int slotIndex;
-        Image _bg;
-        Image _art;
-        CanvasGroup _slotCanvas;
+        public Action<int> Pressed;
+        public Action<int> Tapped;
+        public Action<int, Vector2> Dragged;
+        public Action<int, Vector2> Dropped;
+
+        RectTransform _lift;
+        Image _glow, _art, _shade;
         CardData _card;
-        bool _affordable;
-        public Action<int> OnDragStart;
-        public Action<int, Vector2> OnDragEnd;
-        public Action<int, Vector2> OnDragMove;
+        bool _selected, _dragging;
+        float _raise, _deal = 1f;
 
-        public static UICardSlot Build(Transform parent, int idx)
+        public CardData Card => _card;
+        public Sprite Art => _art != null ? _art.sprite : null;
+
+        public static UICardSlot Build(Transform parent, int idx, float xMin, float yMin, float xMax, float yMax)
         {
-            var go = new GameObject($"CardSlot_{idx}");
-            go.transform.SetParent(parent, false);
-            var rt = go.AddComponent<RectTransform>();
-            float w = 220f;
-            float h = 280f;
-            float gap = 16f;
-            float total = w * 4 + gap * 3;
-            float startX = -total / 2 + w / 2;
-            rt.anchorMin = new Vector2(0.5f, 0f);
-            rt.anchorMax = new Vector2(0.5f, 0f);
-            rt.sizeDelta = new Vector2(w, h);
-            rt.anchoredPosition = new Vector2(startX + idx * (w + gap), h / 2 + 12f);
+            var root = new GameObject($"CardSlot_{idx}").AddComponent<Image>();
+            root.transform.SetParent(parent, false);
+            root.color = new Color(0, 0, 0, 0); // invisible, but catches the finger
+            UIFactory.Place(root, xMin, yMin, xMax, yMax);
 
-            // Background must exist as a raycast target (so drag handlers fire),
-            // but is fully transparent so the card looks like just art + cost bubble.
-            var bg = go.AddComponent<Image>();
-            bg.color = new Color(0, 0, 0, 0);
-            bg.raycastTarget = true;
-
-            // Art fills the slot.
-            var art = new GameObject("Art");
-            art.transform.SetParent(go.transform, false);
-            var artRt = art.AddComponent<RectTransform>();
-            artRt.anchorMin = new Vector2(0f, 0f);
-            artRt.anchorMax = new Vector2(1f, 1f);
-            artRt.offsetMin = artRt.offsetMax = Vector2.zero;
-            var artImg = art.AddComponent<Image>();
-            artImg.color = new Color(0, 0, 0, 0);
-            artImg.preserveAspect = true;
-            artImg.raycastTarget = false;
-
-            // No cost bubble overlay — the card art itself shows the elixir cost.
-
-            var cg = go.AddComponent<CanvasGroup>();
-            cg.blocksRaycasts = true;
-            cg.interactable = true;
-
-            var slot = go.AddComponent<UICardSlot>();
+            var slot = root.gameObject.AddComponent<UICardSlot>();
             slot.slotIndex = idx;
-            slot._bg = bg;
-            slot._art = artImg;
-            slot._slotCanvas = cg;
+
+            var lift = new GameObject("Lift").AddComponent<RectTransform>();
+            lift.SetParent(root.transform, false);
+            lift.anchorMin = Vector2.zero; lift.anchorMax = Vector2.one;
+            lift.offsetMin = lift.offsetMax = Vector2.zero;
+            slot._lift = lift;
+
+            slot._glow = Child(lift, "Glow", new Color(1f, 0.86f, 0.2f, 0f));
+            slot._glow.sprite = UIFactory.Rounded;
+            slot._glow.type = Image.Type.Sliced;
+            slot._glow.rectTransform.offsetMin = new Vector2(-7, -7);
+            slot._glow.rectTransform.offsetMax = new Vector2(7, 7);
+
+            slot._art = Child(lift, "Art", Color.white);
+            slot._art.preserveAspect = false;
+
+            slot._shade = Child(lift, "Shade", new Color(0.02f, 0.03f, 0.1f, 0.6f));
             return slot;
         }
 
-        public void SetCard(CardData card, bool affordable)
+        static Image Child(Transform parent, string name, Color color)
         {
-            _card = card;
-            _affordable = affordable;
-            if (card == null)
-            {
-                _art.sprite = null;
-                _art.color = new Color(0, 0, 0, 0);
-                return;
-            }
-            var sprite = CardArtCache.Get(card.id);
-            if (sprite != null)
-            {
-                _art.sprite = sprite;
-                _art.color = affordable ? Color.white : new Color(0.55f, 0.55f, 0.55f);
-            }
-            else
-            {
-                _art.sprite = null;
-                _art.color = card.Kind == CardKind.Spell ? new Color(1f, 0.5f, 0.2f) : new Color(0.4f, 0.55f, 0.85f);
-            }
+            var img = new GameObject(name).AddComponent<Image>();
+            img.transform.SetParent(parent, false);
+            img.color = color;
+            img.raycastTarget = false;
+            UIFactory.Place(img, 0f, 0f, 1f, 1f);
+            return img;
         }
 
-        public Sprite Art => _art != null ? _art.sprite : null;
-        public CardData Card => _card;
+        public void SetCard(CardData card, float elixir, bool selected)
+        {
+            if (card != _card)
+            {
+                _card = card;
+                _deal = 0f; // the new card flies in
+                var sprite = card != null ? CardArtCache.Get(card.id) : null;
+                _art.sprite = sprite;
+            }
+            _selected = selected;
+            if (_card == null)
+            {
+                _art.enabled = false;
+                _shade.enabled = false;
+                return;
+            }
+            _art.enabled = true;
+            float ratio = _card.elixirCost > 0 ? Mathf.Clamp01(elixir / _card.elixirCost) : 1f;
+            bool ready = ratio >= 0.999f;
+            _art.color = ready ? Color.white : new Color(0.55f, 0.55f, 0.62f);
+            _shade.enabled = !ready;
+            _shade.rectTransform.anchorMin = new Vector2(0f, ratio);
+        }
+
+        void Update()
+        {
+            float dt = Time.unscaledDeltaTime;
+            _raise = Mathf.MoveTowards(_raise, _selected && !_dragging ? 1f : 0f, dt * 9f);
+            _deal = Mathf.MoveTowards(_deal, 1f, dt * 5f);
+            float s = (1f + 0.06f * _raise) * (0.55f + 0.45f * _deal);
+            _lift.localScale = new Vector3(s, s, 1f);
+            _lift.anchoredPosition = new Vector2(0f, 26f * _raise - 40f * (1f - _deal));
+            var c = _glow.color;
+            c.a = _raise * (0.85f + 0.15f * Mathf.Sin(Time.unscaledTime * 8f));
+            _glow.color = c;
+        }
+
+        public void OnPointerDown(PointerEventData e)
+        {
+            _dragging = false;
+            if (_card != null) Pressed?.Invoke(slotIndex);
+        }
+
+        public void OnPointerUp(PointerEventData e)
+        {
+            // Unity sends PointerUp before EndDrag, so a drag is not a tap.
+            if (!_dragging && _card != null) Tapped?.Invoke(slotIndex);
+        }
 
         public void OnBeginDrag(PointerEventData e)
         {
-            if (_card == null || !_affordable) return;
-            if (_slotCanvas != null) _slotCanvas.alpha = 0.3f;
-            OnDragStart?.Invoke(slotIndex);
+            if (_card == null) return;
+            _dragging = true;
+            _art.canvasRenderer.SetAlpha(0.3f);
         }
 
         public void OnDrag(PointerEventData e)
         {
-            if (_card == null || !_affordable) return;
-            OnDragMove?.Invoke(slotIndex, e.position);
+            if (_dragging) Dragged?.Invoke(slotIndex, e.position);
         }
 
         public void OnEndDrag(PointerEventData e)
         {
-            if (_slotCanvas != null) _slotCanvas.alpha = 1f;
-            if (_card == null) return;
-            OnDragEnd?.Invoke(slotIndex, e.position);
+            if (!_dragging) return;
+            _dragging = false;
+            _art.canvasRenderer.SetAlpha(1f);
+            Dropped?.Invoke(slotIndex, e.position);
         }
     }
 }

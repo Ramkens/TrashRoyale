@@ -83,6 +83,7 @@ namespace TrashRoyale.Combat
         {
             AudioManager.PlayOneShot("tower_destroyed", transform.position);
             FxFactory.SpawnExplosion(transform.position + Vector3.up * 1f, 1.5f);
+            ArenaScenery.Rubble(transform.position, isKing);
             MatchManager.I?.OnTowerDestroyed(this);
             if (_hpBar != null) Destroy(_hpBar.gameObject);
             Destroy(gameObject);

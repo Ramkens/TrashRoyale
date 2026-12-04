@@ -40,6 +40,7 @@ namespace TrashRoyale.UI
             gameObject.SetActive(true);
             if (_ring != null)
             {
+                _ring.SetActive(false); // appears once the finger is on the field
                 float scale = 1.2f;
                 if (card != null && card.Kind == CardKind.Spell && card.splashRadius > 0.1f)
                     scale = card.splashRadius * 2f;
@@ -55,9 +56,15 @@ namespace TrashRoyale.UI
             gameObject.SetActive(false);
         }
 
+        public void HideCursor()
+        {
+            if (_ring != null) _ring.SetActive(false);
+        }
+
         public void SetCursor(Vector3 worldPos, bool valid)
         {
             if (_ring == null) return;
+            _ring.SetActive(true);
             _ringT.position = new Vector3(worldPos.x, 0.06f, worldPos.z);
             // Tint the ring red when hovering an invalid spot so the player gets
             // immediate feedback without having to read the floor overlay.
@@ -65,11 +72,11 @@ namespace TrashRoyale.UI
             {
                 if (!valid)
                 {
-                    _ringMat.color = new Color(1f, 0.25f, 0.25f, 0.85f);
+                    _ringMat.color = new Color(1f, 0.25f, 0.25f, 0.45f);
                 }
                 else
                 {
-                    _ringMat.color = new Color(1f, 1f, 1f, 0.9f);
+                    _ringMat.color = new Color(1f, 1f, 1f, 0.35f);
                 }
             }
         }
@@ -78,7 +85,7 @@ namespace TrashRoyale.UI
         {
             if (_built) return;
             _built = true;
-            _redMat = SafeShader.NewTransparentMaterial(new Color(1f, 0.18f, 0.18f, 0.32f));
+            _redMat = SafeShader.NewTransparentMaterial(new Color(1f, 0.18f, 0.18f, 0.24f));
 
             float cellW = (ArenaController.HalfWidth * 2f) / CellsX;
             float cellL = (ArenaController.HalfLength * 2f) / CellsZ;

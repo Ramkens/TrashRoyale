@@ -58,6 +58,7 @@ namespace TrashRoyale.Match
                 go.transform.position = worldPos + offset;
                 go.transform.rotation = Quaternion.Euler(0f, team == Team.Player ? 0f : 180f, 0f);
                 if (card.isAir) go.transform.position += Vector3.up * 1.6f;
+                LifeAnimator.Attach(go, false, card.isAir);
                 var unit = go.GetComponent<Unit>();
                 if (unit == null) unit = go.AddComponent<Unit>();
                 unit.Init(card, team);
@@ -74,6 +75,7 @@ namespace TrashRoyale.Match
             // Buildings face the lane (toward enemy half) so cosmetic forward
             // matches their projectile direction.
             go.transform.rotation = Quaternion.Euler(0f, team == Team.Player ? 0f : 180f, 0f);
+            LifeAnimator.Attach(go, true, false);
             var b = go.GetComponent<Building>();
             if (b == null) b = go.AddComponent<Building>();
             b.Init(card, team);

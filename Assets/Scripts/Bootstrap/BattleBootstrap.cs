@@ -23,6 +23,7 @@ namespace TrashRoyale.Bootstrap
 
         UIBattleHud _hud;
         BotController _bot;
+        GameObject _surrenderCanvas;
 
         void Start()
         {
@@ -41,7 +42,8 @@ namespace TrashRoyale.Bootstrap
                 var matchGo = new GameObject("MatchManager");
                 var match = matchGo.AddComponent<MatchManager>();
 
-                ArenaBuilder.Build(match, arena);
+                // Matchmade battles use the arena for your trophies; training shows a random one.
+                ArenaBuilder.Build(match, arena, ranked ? -1 : Random.Range(0, ArenaTheme.All.Length));
 
                 var profile = PlayerProfile.Load();
                 if (playerDeck == null || playerDeck.Count != 8) playerDeck = new List<string>(profile.deck);
@@ -49,7 +51,7 @@ namespace TrashRoyale.Bootstrap
 
                 match.InitMatch(playerDeck, enemyDeck);
 
-                _hud = UIBattleHud.Build(Camera.main);
+                _hud = UIBattleHud.Build(Camera.main, botName);
                 match.OnMatchEnded += OnMatchEnded;
                 BuildBackButton();
 
@@ -99,8 +101,10 @@ namespace TrashRoyale.Bootstrap
             var rt = btn.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(0f, 1f); rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(20, -20);
-            rt.sizeDelta = new Vector2(260, 80);
+            rt.anchoredPosition = new Vector2(16, -112);
+            rt.sizeDelta = new Vector2(200, 62);
+            btn.GetComponentInChildren<UnityEngine.UI.Text>().fontSize = 30;
+            _surrenderCanvas = canvasGo;
         }
 
         void ShowSurrenderConfirm(Transform parent)
@@ -216,6 +220,7 @@ namespace TrashRoyale.Bootstrap
         void OnMatchEnded(Team winner)
         {
             AudioManager.StopMusic();
+            if (_surrenderCanvas != null) Destroy(_surrenderCanvas);
             var profile = PlayerProfile.Load();
             var match = MatchManager.I;
             int playerCrowns = match != null ? match.PlayerCrowns : 0;

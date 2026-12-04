@@ -203,6 +203,30 @@ namespace TrashRoyale.UI
             }
         }
 
+        static Sprite _circle, _drop;
+        /// <summary>White disc, generated in code.</summary>
+        public static Sprite Circle => _circle != null ? _circle : _circle = Shape(96, 96, (x, y) =>
+            47.5f - Mathf.Sqrt((x - 48f) * (x - 48f) + (y - 48f) * (y - 48f)));
+
+        /// <summary>White elixir drop: a disc with a pointed top.</summary>
+        public static Sprite Drop => _drop != null ? _drop : _drop = Shape(96, 116, (x, y) =>
+        {
+            float disc = 47f - Mathf.Sqrt((x - 48f) * (x - 48f) + (y - 48f) * (y - 48f));
+            float tip = y >= 66f ? (114f - y) * 0.82f - Mathf.Abs(x - 48f) : -1f;
+            return Mathf.Max(disc, tip);
+        });
+
+        static Sprite Shape(int w, int h, System.Func<float, float, float> inside)
+        {
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(inside(x + 0.5f, y + 0.5f) + 0.5f)));
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f));
+        }
+
         /// <summary>Rounded panel stretched between two anchor points of its parent.</summary>
         public static Image MakeBox(Transform parent, string name, Color color, float xMin, float yMin, float xMax, float yMax)
         {

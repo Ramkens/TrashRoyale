@@ -232,7 +232,7 @@ namespace TrashRoyale.Match
         }
 
         /// <summary>
-        /// Two back-to-back textured quads showing CardArt/nyancat. Replaces
+        /// Two back-to-back textured quads showing UnitSprites/nyancat. Replaces
         /// the literally-flat glTF, which read as a single-side 2D plane and
         /// disappeared when viewed from the other lane. Includes a bobbing
         /// rainbow trail so it still looks like Nyan Cat in motion.
@@ -240,7 +240,7 @@ namespace TrashRoyale.Match
         static GameObject BuildNyanCatBillboard(CardData card)
         {
             var root = new GameObject(card.id);
-            var sprite = Resources.Load<Texture2D>("CardArt/nyancat");
+            var sprite = Resources.Load<Texture2D>("UnitSprites/nyancat");
 
             // Two quads facing opposite directions so we can see Nyan Cat from
             // both halves of the arena without relying on a two-sided shader.
@@ -276,7 +276,8 @@ namespace TrashRoyale.Match
             q.transform.SetParent(parent, false);
             q.transform.localRotation = Quaternion.Euler(0f, yawDeg, 0f);
             q.transform.localPosition = new Vector3(0f, 1.0f, 0f);
-            q.transform.localScale = new Vector3(2.4f, 1.6f, 1f);
+            float aspect = tex != null ? tex.width / (float)tex.height : 1.5f;
+            q.transform.localScale = new Vector3(1.8f * aspect, 1.8f, 1f);
             Object.DestroyImmediate(q.GetComponent<Collider>());
             var mat = tex != null
                 ? SafeShader.NewTexturedSpriteMaterial(tex)

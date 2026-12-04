@@ -15,8 +15,7 @@ namespace TrashRoyale.Combat
         Vector3 _moveDir;
         HpBar _hpBar;
         float _deployTimer;
-        float _deployTotal;
-        Transform _deployRing;
+        LifeAnimator _anim;
         Renderer[] _renderers;
         // "charge" mechanic: counts seconds the unit has been moving
         // toward an enemy without combat. Reaches card.chargeBuildSeconds
@@ -40,12 +39,12 @@ namespace TrashRoyale.Combat
             _attackCd = 0f;
             _retargetCd = 0f;
             _deployTimer = data.deployTime;
-            _deployTotal = data.deployTime;
             CombatRegistry.Register(this);
             _hpBar = HpBar.Create(this, t == Team.Player ? new Color(0.2f, 0.5f, 1f) : new Color(1f, 0.3f, 0.2f), 2.0f);
             _renderers = GetComponentsInChildren<Renderer>();
-            if (_deployTimer > 0f) BuildDeployRing();
-            ApplyDeployVisual(0f);
+            _anim = GetComponent<LifeAnimator>();
+            if (_anim != null) _anim.Begin(this, _deployTimer);
+            DeployClock.Create(this, _deployTimer, data.isAir ? 1.5f : 2.7f);
             AudioManager.PlayOneShot(card.voiceLine, transform.position, card.sfxVolume);
 
             // Mechanic state: copy card values into the per-instance
@@ -58,29 +57,6 @@ namespace TrashRoyale.Combat
             if (card.HasMechanic("reflect") && card.reflectFraction > 0f)
             {
                 reflectFraction = card.reflectFraction;
-            }
-        }
-
-        void BuildDeployRing()
-        {
-            var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            ring.name = "DeployRing";
-            DestroyImmediate(ring.GetComponent<Collider>());
-            ring.transform.SetParent(transform, false);
-            ring.transform.localScale = new Vector3(1.4f, 0.02f, 1.4f);
-            ring.transform.localPosition = new Vector3(0, 0.05f, 0);
-            var mat = SafeShader.NewOpaqueMaterial(team == Team.Player ? new Color(0.4f, 0.7f, 1f, 0.8f) : new Color(1f, 0.4f, 0.4f, 0.8f));
-            ring.GetComponent<MeshRenderer>().sharedMaterial = mat;
-            _deployRing = ring.transform;
-        }
-
-        void ApplyDeployVisual(float t)
-        {
-            // Pulse alpha + ring fill while deploying.
-            if (_deployRing != null)
-            {
-                float s = Mathf.Lerp(1.6f, 0.4f, t);
-                _deployRing.localScale = new Vector3(s, 0.02f, s);
             }
         }
 
@@ -100,17 +76,7 @@ namespace TrashRoyale.Combat
             if (_deployTimer > 0f)
             {
                 _deployTimer -= dt;
-                float t = _deployTotal > 0f ? 1f - (_deployTimer / _deployTotal) : 1f;
-                ApplyDeployVisual(t);
-                if (_deployTimer <= 0f && _deployRing != null)
-                {
-                    Destroy(_deployRing.gameObject);
-                    _deployRing = null;
-                }
-                else
-                {
-                    return;
-                }
+                if (_deployTimer > 0f) return;
             }
 
             // Stun = full action lock. We still tick attack/retarget
@@ -238,6 +204,7 @@ namespace TrashRoyale.Combat
         {
             if (_target == null || _target.isDead) return;
             AudioManager.PlayOneShot("attack_swing", transform.position);
+            if (_anim != null) _anim.Strike();
             float dmg = ResolveOutgoingDamage();
             if (card.range > 1.6f)
             {

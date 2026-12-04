@@ -1,306 +1,378 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TrashRoyale.Audio;
 using TrashRoyale.Core;
 using TrashRoyale.Match;
-using TrashRoyale.Combat;
+using TrashRoyale.Menu;
 
 namespace TrashRoyale.UI
 {
+    /// <summary>
+    /// Battle screen in the Clash Royale layout: opponent and timer on top,
+    /// crown score on the right, and a bottom tray with the next card, the
+    /// four-card hand and the ten-segment elixir bar.
+    /// </summary>
     public class UIBattleHud : MonoBehaviour
     {
-        Slider _elixirBar;
-        Text _elixirText;
-        Text _timerText;
-        Text _crownsText;
-        Text _phaseText;
-        UICardSlot[] _cardSlots = new UICardSlot[4];
-        UINextCard _nextCard;
+        const float TrayHeight = 400f;
+
         Canvas _canvas;
+        Text _timerText, _enemyCrowns, _playerCrowns, _phaseText, _elixirText, _multiplier, _message, _ghostName;
+        RectTransform _elixirFill, _elixirDrop;
+        readonly UICardSlot[] _cardSlots = new UICardSlot[4];
+        UINextCard _nextCard;
         GameObject _endScreen;
         Text _endText;
-        GameObject _dragGhost;
-        Image _dragGhostArt;
-        GameObject _placementHint;
+        Image _dragCard;
+        ArenaTouch _arenaTouch;
         PlacementOverlay _placement;
+        PlacementGhost _ghost;
+        CardData _ghostCard;
+        float _messageTime;
+        int _selected = -1;
+        bool _wasSelected;
 
         public Camera arenaCamera;
-        public bool placementMode { get; private set; }
-        int _draggingSlot = -1;
-        Vector2 _dragPos;
+        public bool placementMode => _selected >= 0;
 
-        public static UIBattleHud Build(Camera cam)
+        public static UIBattleHud Build(Camera cam, string opponentName = "Соперник")
         {
             var go = new GameObject("BattleHUD");
             var canvas = go.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 10;
-            go.AddComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            var scaler = go.GetComponent<CanvasScaler>();
+            var scaler = go.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1080, 1920);
             scaler.matchWidthOrHeight = 1f;
             go.AddComponent<GraphicRaycaster>();
             var hud = go.AddComponent<UIBattleHud>();
             hud._canvas = canvas;
             hud.arenaCamera = cam;
-            hud.BuildContent();
+            hud.BuildContent(opponentName);
             return hud;
         }
 
-        void BuildContent()
+        // ------------------------------------------------------------ layout
+
+        void BuildContent(string opponentName)
         {
-            var topBar = UIFactory.MakePanel(transform, "TopBar", new Color(0, 0, 0, 0.4f));
-            var trt = topBar.GetComponent<RectTransform>();
-            trt.anchorMin = new Vector2(0, 1);
-            trt.anchorMax = new Vector2(1, 1);
-            trt.pivot = new Vector2(0.5f, 1f);
-            trt.sizeDelta = new Vector2(0, 120);
-            trt.anchoredPosition = Vector2.zero;
+            // First child, so every button drawn later sits above it.
+            var touch = new GameObject("ArenaTouch").AddComponent<Image>();
+            touch.transform.SetParent(transform, false);
+            touch.color = new Color(0, 0, 0, 0);
+            UIFactory.Place(touch, 0f, 0f, 1f, 1f);
+            _arenaTouch = touch.gameObject.AddComponent<ArenaTouch>();
+            _arenaTouch.Aim = p => { if (_selected >= 0) Aim(p); };
+            _arenaTouch.Release = p => { if (_selected >= 0) TryPlace(p); };
+            _arenaTouch.gameObject.SetActive(false);
 
-            _timerText = UIFactory.MakeText(topBar.transform, "Timer", "3:00", 56, TextAnchor.MiddleCenter);
-            var rtTimer = _timerText.GetComponent<RectTransform>();
-            rtTimer.anchorMin = new Vector2(0.5f, 0.5f);
-            rtTimer.anchorMax = new Vector2(0.5f, 0.5f);
-            rtTimer.sizeDelta = new Vector2(220, 70);
-            rtTimer.anchoredPosition = Vector2.zero;
+            BuildTop(opponentName);
+            BuildTray();
 
-            _crownsText = UIFactory.MakeText(topBar.transform, "Crowns", "0 - 0", 36, TextAnchor.MiddleCenter);
-            var rtCrowns = _crownsText.GetComponent<RectTransform>();
-            rtCrowns.anchorMin = new Vector2(0.5f, 0.5f);
-            rtCrowns.anchorMax = new Vector2(0.5f, 0.5f);
-            rtCrowns.sizeDelta = new Vector2(280, 50);
-            rtCrowns.anchoredPosition = new Vector2(0, -50);
+            _message = Label(transform, "", 44, new Color(1f, 0.92f, 0.7f));
+            Anchor(_message.rectTransform, new Vector2(0.5f, 0f), new Vector2(0, TrayHeight + 70), new Vector2(860, 70));
 
-            _phaseText = UIFactory.MakeText(transform, "Phase", "", 32, TextAnchor.MiddleCenter);
-            var rtPhase = _phaseText.GetComponent<RectTransform>();
-            rtPhase.anchorMin = new Vector2(0.5f, 1f);
-            rtPhase.anchorMax = new Vector2(0.5f, 1f);
-            rtPhase.sizeDelta = new Vector2(600, 60);
-            rtPhase.anchoredPosition = new Vector2(0, -140);
-            _phaseText.color = new Color(1f, 0.85f, 0.4f);
+            _ghostName = Label(transform, "", 36, Color.white);
+            Anchor(_ghostName.rectTransform, Vector2.zero, Vector2.zero, new Vector2(520, 50));
+            _ghostName.gameObject.SetActive(false);
 
-            // Transparent container for the elixir + cards row, sized so cards have
-            // their own slot and elixir bar sits ABOVE them (not behind).
-            var bottom = new GameObject("BottomBar");
-            bottom.transform.SetParent(transform, false);
-            var brt = bottom.AddComponent<RectTransform>();
-            brt.anchorMin = new Vector2(0, 0);
-            brt.anchorMax = new Vector2(1, 0);
-            brt.pivot = new Vector2(0.5f, 0f);
-            brt.sizeDelta = new Vector2(0, 380);
-            brt.anchoredPosition = Vector2.zero;
+            _dragCard = new GameObject("DragCard").AddComponent<Image>();
+            _dragCard.transform.SetParent(transform, false);
+            _dragCard.raycastTarget = false;
+            _dragCard.preserveAspect = true;
+            Anchor(_dragCard.rectTransform, Vector2.zero, Vector2.zero, new Vector2(170, 255));
+            _dragCard.gameObject.SetActive(false);
+        }
 
-            // Elixir bar in CR style: drop+number on the left, segmented horizontal
-            // fill bar to the right. Sits above the cards (not behind).
-            var elixirRow = UIFactory.MakePanel(bottom.transform, "ElixirRow", new Color(0.05f, 0.05f, 0.1f, 0.9f));
-            var ert = elixirRow.GetComponent<RectTransform>();
-            ert.anchorMin = new Vector2(0, 1);
-            ert.anchorMax = new Vector2(1, 1);
-            ert.pivot = new Vector2(0.5f, 1f);
-            ert.sizeDelta = new Vector2(-32, 70);
-            ert.anchoredPosition = new Vector2(0, -6);
+        void BuildTop(string opponentName)
+        {
+            var name = Box(transform, "EnemyPlate", new Color(0.06f, 0.07f, 0.16f, 0.82f));
+            Anchor(name.rectTransform, new Vector2(0f, 1f), new Vector2(190, -62), new Vector2(350, 84));
+            var nameText = MenuKit.Label(name.transform, opponentName, 38, new Color(1f, 0.55f, 0.5f), TextAnchor.MiddleCenter, 0.03f, 0f, 0.97f, 1f);
+            nameText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            nameText.resizeTextForBestFit = true;
+            nameText.resizeTextMinSize = 18;
+            nameText.resizeTextMaxSize = 38;
 
-            // Big elixir count (CR-style purple drop with white digit)
-            var drop = new GameObject("ElixirDrop");
-            drop.transform.SetParent(elixirRow.transform, false);
-            var drt = drop.AddComponent<RectTransform>();
-            drt.anchorMin = new Vector2(0, 0.5f);
-            drt.anchorMax = new Vector2(0, 0.5f);
-            drt.pivot = new Vector2(0.5f, 0.5f);
-            drt.sizeDelta = new Vector2(76, 76);
-            drt.anchoredPosition = new Vector2(38, 0);
-            var dropImg = drop.AddComponent<Image>();
-            dropImg.color = new Color(0.7f, 0.25f, 0.85f);
+            var timer = Box(transform, "TimerPlate", new Color(0.06f, 0.07f, 0.16f, 0.82f));
+            Anchor(timer.rectTransform, new Vector2(1f, 1f), new Vector2(-125, -82), new Vector2(220, 124));
+            MenuKit.Label(timer.transform, "Осталось:", 26, new Color(0.75f, 0.8f, 1f), TextAnchor.MiddleCenter, 0f, 0.62f, 1f, 0.98f);
+            _timerText = MenuKit.Label(timer.transform, "3:00", 58, Color.white, TextAnchor.MiddleCenter, 0f, 0.02f, 1f, 0.64f);
 
-            _elixirText = UIFactory.MakeText(drop.transform, "ElixirNum", "5", 50, TextAnchor.MiddleCenter);
-            var etrt = _elixirText.GetComponent<RectTransform>();
-            etrt.anchorMin = Vector2.zero;
-            etrt.anchorMax = Vector2.one;
-            etrt.offsetMin = etrt.offsetMax = Vector2.zero;
-            _elixirText.fontStyle = FontStyle.Bold;
-            _elixirText.color = Color.white;
-            var elOutline = _elixirText.gameObject.AddComponent<Outline>();
-            elOutline.effectColor = new Color(0, 0, 0, 0.85f);
-            elOutline.effectDistance = new Vector2(3, -3);
+            _enemyCrowns = CrownScore("EnemyScore", new Color(0.82f, 0.2f, 0.22f, 0.92f), 130f);
+            _playerCrowns = CrownScore("PlayerScore", new Color(0.18f, 0.45f, 0.92f, 0.92f), 26f);
 
-            _elixirBar = UIFactory.MakeSlider(elixirRow.transform, "Bar", new Color(0.95f, 0.4f, 1f));
-            var srt = _elixirBar.GetComponent<RectTransform>();
-            srt.anchorMin = new Vector2(0, 0);
-            srt.anchorMax = new Vector2(1, 1);
-            srt.offsetMin = new Vector2(86, 8);
-            srt.offsetMax = new Vector2(-12, -8);
+            _phaseText = Label(transform, "", 46, new Color(1f, 0.85f, 0.35f));
+            Anchor(_phaseText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -190), new Vector2(900, 70));
+        }
 
-            // Tick marks at each elixir step (10 total)
-            for (int i = 1; i < 10; i++)
-            {
-                var tick = new GameObject($"Tick_{i}");
-                tick.transform.SetParent(_elixirBar.transform, false);
-                var tRt = tick.AddComponent<RectTransform>();
-                tRt.anchorMin = new Vector2(i / 10f, 0.1f);
-                tRt.anchorMax = new Vector2(i / 10f, 0.9f);
-                tRt.pivot = new Vector2(0.5f, 0.5f);
-                tRt.sizeDelta = new Vector2(2, 0);
-                tRt.anchoredPosition = Vector2.zero;
-                var tImg = tick.AddComponent<Image>();
-                tImg.color = new Color(0, 0, 0, 0.5f);
-                tImg.raycastTarget = false;
-            }
+        Text CrownScore(string id, Color color, float y)
+        {
+            var box = Box(transform, id, color);
+            Anchor(box.rectTransform, new Vector2(1f, 0.5f), new Vector2(-52, y), new Vector2(86, 96));
+            var crown = UIFactory.MakeIcon(box.transform, "Crown", "Icons/crown", new Vector2(48, 48));
+            crown.color = MenuKit.Gold;
+            UIFactory.Place(crown, 0.18f, 0.5f, 0.82f, 0.96f);
+            return MenuKit.Label(box.transform, "0", 46, Color.white, TextAnchor.MiddleCenter, 0f, 0f, 1f, 0.54f);
+        }
+
+        void BuildTray()
+        {
+            var tray = new GameObject("Tray").AddComponent<Image>();
+            tray.transform.SetParent(transform, false);
+            tray.color = new Color(0.11f, 0.17f, 0.34f);
+            var rt = tray.rectTransform;
+            rt.anchorMin = new Vector2(0, 0); rt.anchorMax = new Vector2(1, 0);
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.sizeDelta = new Vector2(0, TrayHeight);
+            rt.anchoredPosition = Vector2.zero;
+            Strip(tray.transform, new Color(0.36f, 0.55f, 0.9f), 0.982f, 1f);
+            Strip(tray.transform, new Color(0.05f, 0.08f, 0.18f), 0.966f, 0.982f);
+            Strip(tray.transform, new Color(0.07f, 0.11f, 0.24f), 0f, 0.215f);
+
+            MenuKit.Label(tray.transform, "Далее:", 28, new Color(0.8f, 0.86f, 1f), TextAnchor.MiddleCenter, 0.005f, 0.64f, 0.17f, 0.72f);
+            _nextCard = UINextCard.Build(tray.transform, 0.018f, 0.26f, 0.158f, 0.63f);
 
             for (int i = 0; i < 4; i++)
             {
-                var slot = UICardSlot.Build(bottom.transform, i);
-                slot.OnDragStart += BeginDrag;
-                slot.OnDragMove += DragMove;
-                slot.OnDragEnd += EndDrag;
+                float x = 0.178f + i * 0.204f;
+                var well = Box(tray.transform, "Well" + i, new Color(0.05f, 0.08f, 0.19f));
+                UIFactory.Place(well, x, 0.23f, x + 0.196f, 0.93f);
+                var slot = UICardSlot.Build(tray.transform, i, x + 0.006f, 0.24f, x + 0.19f, 0.92f);
+                slot.Pressed = OnSlotPressed;
+                slot.Tapped = OnSlotTapped;
+                slot.Dragged = (_, p) => Aim(p);
+                slot.Dropped = (_, p) => TryPlace(p);
                 _cardSlots[i] = slot;
             }
-            _nextCard = UINextCard.Build(bottom.transform);
-            BuildDragGhost();
+
+            var track = Box(tray.transform, "ElixirTrack", new Color(0.03f, 0.03f, 0.09f));
+            UIFactory.Place(track, 0.17f, 0.04f, 0.985f, 0.175f);
+            var area = new GameObject("FillArea").AddComponent<RectTransform>();
+            area.SetParent(track.transform, false);
+            area.anchorMin = Vector2.zero; area.anchorMax = Vector2.one;
+            area.offsetMin = new Vector2(6, 6); area.offsetMax = new Vector2(-6, -6);
+            var fill = new GameObject("Fill").AddComponent<Image>();
+            fill.transform.SetParent(area, false);
+            fill.color = new Color(0.82f, 0.2f, 0.88f);
+            fill.raycastTarget = false;
+            _elixirFill = fill.rectTransform;
+            UIFactory.Place(fill, 0f, 0f, 0.5f, 1f);
+            Strip(fill.transform, new Color(1f, 0.62f, 1f, 0.7f), 0.62f, 0.92f);
+            for (int i = 1; i < 10; i++)
+            {
+                var tick = new GameObject("Tick" + i).AddComponent<Image>();
+                tick.transform.SetParent(area, false);
+                tick.color = new Color(0.03f, 0.03f, 0.09f, 0.75f);
+                tick.raycastTarget = false;
+                var t = tick.rectTransform;
+                t.anchorMin = new Vector2(i / 10f, 0f); t.anchorMax = new Vector2(i / 10f, 1f);
+                t.sizeDelta = new Vector2(4, 0); t.anchoredPosition = Vector2.zero;
+            }
+
+            var drop = new GameObject("ElixirDrop").AddComponent<Image>();
+            drop.transform.SetParent(tray.transform, false);
+            drop.sprite = UIFactory.Drop;
+            drop.color = new Color(0.85f, 0.22f, 0.9f);
+            drop.raycastTarget = false;
+            _elixirDrop = drop.rectTransform;
+            Anchor(_elixirDrop, new Vector2(0.165f, 0.128f), Vector2.zero, new Vector2(78, 94));
+            _elixirText = MenuKit.Label(drop.transform, "5", 50, Color.white, TextAnchor.MiddleCenter, 0f, 0.02f, 1f, 0.7f);
+
+            _multiplier = MenuKit.Label(tray.transform, "", 40, new Color(1f, 0.55f, 1f), TextAnchor.MiddleCenter, 0.005f, 0.04f, 0.12f, 0.175f);
         }
 
-        void BuildDragGhost()
+        static void Strip(Transform parent, Color color, float yMin, float yMax)
         {
-            _dragGhost = new GameObject("DragGhost");
-            _dragGhost.transform.SetParent(transform, false);
-            var rt = _dragGhost.AddComponent<RectTransform>();
-            rt.sizeDelta = new Vector2(220, 220);
-            rt.anchorMin = rt.anchorMax = new Vector2(0, 0);
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            _dragGhostArt = _dragGhost.AddComponent<Image>();
-            _dragGhostArt.preserveAspect = true;
-            _dragGhostArt.raycastTarget = false;
-            var cg = _dragGhost.AddComponent<CanvasGroup>();
-            cg.blocksRaycasts = false;
-            cg.alpha = 0.85f;
-            _dragGhost.SetActive(false);
+            var img = new GameObject("Strip").AddComponent<Image>();
+            img.transform.SetParent(parent, false);
+            img.color = color;
+            img.raycastTarget = false;
+            UIFactory.Place(img, 0f, yMin, 1f, yMax);
         }
+
+        static Image Box(Transform parent, string name, Color color)
+        {
+            var img = new GameObject(name).AddComponent<Image>();
+            img.transform.SetParent(parent, false);
+            img.sprite = UIFactory.Rounded;
+            img.type = Image.Type.Sliced;
+            img.color = color;
+            img.raycastTarget = false;
+            return img;
+        }
+
+        static Text Label(Transform parent, string content, int size, Color color)
+        {
+            var t = UIFactory.MakeText(parent, "Label", content, size, TextAnchor.MiddleCenter);
+            t.color = color;
+            return t;
+        }
+
+        static void Anchor(RectTransform rt, Vector2 anchor, Vector2 position, Vector2 size)
+        {
+            rt.anchorMin = rt.anchorMax = anchor;
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = size;
+            rt.anchoredPosition = position;
+        }
+
+        // ------------------------------------------------------------ every frame
 
         void Update()
         {
             var match = MatchManager.I;
-            if (match == null) return;
+            if (match == null || match.PlayerElixir == null) return;
 
-            if (_elixirBar != null) _elixirBar.value = match.PlayerElixir.Current / ElixirManager.Max;
-            if (_elixirText != null) _elixirText.text = Mathf.FloorToInt(match.PlayerElixir.Current).ToString();
+            float elixir = match.PlayerElixir.Current;
+            _elixirFill.anchorMax = new Vector2(Mathf.Clamp01(elixir / ElixirManager.Max), 1f);
+            _elixirText.text = Mathf.FloorToInt(elixir).ToString();
+            float beat = elixir >= ElixirManager.Max - 0.01f ? 1f + 0.08f * Mathf.Abs(Mathf.Sin(Time.time * 6f)) : 1f;
+            _elixirDrop.localScale = new Vector3(beat, beat, 1f);
 
-            if (_timerText != null)
+            int sec = Mathf.Max(0, Mathf.CeilToInt(match.TimeRemaining));
+            _timerText.text = $"{sec / 60}:{sec % 60:00}";
+            _timerText.color = sec <= 30 && match.Phase != MatchPhase.Countdown ? new Color(1f, 0.4f, 0.35f) : Color.white;
+            _playerCrowns.text = match.PlayerCrowns.ToString();
+            _enemyCrowns.text = match.EnemyCrowns.ToString();
+            _multiplier.text = match.Phase == MatchPhase.DoubleElixir ? "x2"
+                : match.Phase == MatchPhase.TripleElixir ? "x3" : "";
+            _phaseText.text = match.Phase switch
             {
-                if (match.Phase == MatchPhase.Countdown)
-                {
-                    _timerText.text = Mathf.CeilToInt(match.CountdownRemaining).ToString();
-                }
-                else
-                {
-                    int sec = Mathf.Max(0, Mathf.CeilToInt(match.TimeRemaining));
-                    _timerText.text = $"{sec / 60}:{sec % 60:00}";
-                }
-            }
-            if (_crownsText != null) _crownsText.text = $"{match.PlayerCrowns} - {match.EnemyCrowns}";
-            if (_phaseText != null)
-            {
-                _phaseText.text = match.Phase switch
-                {
-                    MatchPhase.Countdown => "Готовься!",
-                    MatchPhase.SingleElixir => "",
-                    MatchPhase.DoubleElixir => "x2 Эликсир!",
-                    MatchPhase.TripleElixir => "x3 Эликсир!!! Овертайм скоро!",
-                    MatchPhase.Overtime => "Овертайм!",
-                    _ => ""
-                };
-            }
+                MatchPhase.DoubleElixir => match.TimeRemaining > 112f ? "Эликсир x2!" : "",
+                MatchPhase.TripleElixir => match.TimeRemaining > 22f ? "Эликсир x3!" : "",
+                MatchPhase.Overtime => "Овертайм!",
+                _ => ""
+            };
+
+            if (match.Phase == MatchPhase.Ended && _selected >= 0) Deselect();
 
             for (int i = 0; i < 4; i++)
-            {
-                var c = match.PlayerDeck != null ? match.PlayerDeck.Hand[i] : null;
-                _cardSlots[i].SetCard(c, match.PlayerElixir.Current >= (c?.elixirCost ?? 0));
-            }
+                _cardSlots[i].SetCard(match.PlayerDeck?.Hand[i], elixir, i == _selected);
             _nextCard.SetCard(match.PlayerDeck?.NextCard);
+
+            if (_messageTime > 0f)
+            {
+                _messageTime -= Time.deltaTime;
+                if (_messageTime <= 0f) _message.text = "";
+            }
         }
 
-        void BeginDrag(int slot)
+        // ------------------------------------------------------------ choosing and placing
+
+        CardData SelectedCard =>
+            _selected >= 0 && MatchManager.I != null && MatchManager.I.PlayerDeck != null
+                ? MatchManager.I.PlayerDeck.Hand[_selected] : null;
+
+        void OnSlotPressed(int slot)
         {
-            placementMode = true;
-            _draggingSlot = slot;
             var match = MatchManager.I;
-            var card = match != null && match.PlayerDeck != null
-                ? match.PlayerDeck.Hand[slot] : null;
-            if (_dragGhost != null && _cardSlots[slot] != null)
-            {
-                _dragGhostArt.sprite = _cardSlots[slot].Art;
-                _dragGhostArt.color = Color.white;
-                _dragGhost.SetActive(true);
-            }
+            if (match == null || match.Phase == MatchPhase.Ended) return;
+            _wasSelected = _selected == slot;
+            if (_wasSelected) return;
+            Deselect();
+            _selected = slot;
+            AudioManager.PlayOneShot("card_select", Vector3.zero);
             if (_placement == null) _placement = PlacementOverlay.Create();
-            _placement.Show(card);
+            _placement.Show(SelectedCard);
+            _arenaTouch.gameObject.SetActive(true);
         }
 
-        void DragMove(int slot, Vector2 screenPos)
+        void OnSlotTapped(int slot)
         {
-            if (_dragGhost != null && _dragGhost.activeSelf)
-            {
-                var rt = _dragGhost.GetComponent<RectTransform>();
-                var canvasRt = _canvas.transform as RectTransform;
-                if (canvasRt != null)
-                {
-                    Vector2 local;
-                    RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                        canvasRt, screenPos,
-                        _canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : arenaCamera,
-                        out local);
-                    rt.anchoredPosition = local;
-                }
-            }
-            // Move the world-space cursor ring to the touch position so the player
-            // sees exactly where the unit will spawn / spell will land.
-            if (_placement != null && arenaCamera != null)
-            {
-                var ray = arenaCamera.ScreenPointToRay(screenPos);
-                if (TryRaycastPlane(ray, out var worldPoint))
-                {
-                    var match = MatchManager.I;
-                    var card = match != null && match.PlayerDeck != null
-                        ? match.PlayerDeck.Hand[slot] : null;
-                    bool valid = ArenaController.I != null && card != null
-                        && ArenaController.I.IsValidPlacement(Team.Player, worldPoint, card);
-                    _placement.SetCursor(worldPoint, valid);
-                }
-            }
+            if (_wasSelected && _selected == slot) Deselect();
         }
 
-        void EndDrag(int slot, Vector2 screenPos)
+        void Deselect()
         {
-            placementMode = false;
-            if (_dragGhost != null) _dragGhost.SetActive(false);
+            _selected = -1;
+            HideAim();
             if (_placement != null) _placement.Hide();
-            if (_draggingSlot != slot) { _draggingSlot = -1; return; }
-            _draggingSlot = -1;
-            var match = MatchManager.I;
-            if (match == null || arenaCamera == null) return;
-            Vector3 worldPoint;
-            var ray = arenaCamera.ScreenPointToRay(screenPos);
-            if (!TryRaycastPlane(ray, out worldPoint))
-            {
-                if (Physics.Raycast(ray, out var hit, 100f, ~0, QueryTriggerInteraction.Ignore))
-                    worldPoint = hit.point;
-                else return;
-            }
-            // Don't auto-clamp into the player's own half: with broken enemy towers
-            // the deploy zone genuinely extends across the river, and clamping
-            // would make those drops fail. Bounds clamping for x is still helpful
-            // so the unit doesn't end up sliding off the side.
-            worldPoint.x = Mathf.Clamp(worldPoint.x, -ArenaController.HalfWidth + 0.3f, ArenaController.HalfWidth - 0.3f);
-            worldPoint.z = Mathf.Clamp(worldPoint.z, -ArenaController.HalfLength + 0.3f, ArenaController.HalfLength - 0.3f);
-            match.TryDeployPlayer(slot, worldPoint);
+            if (_arenaTouch != null) _arenaTouch.gameObject.SetActive(false);
         }
 
-        bool TryRaycastPlane(Ray ray, out Vector3 point)
+        void HideAim()
         {
-            var plane = new Plane(Vector3.up, Vector3.zero);
-            if (plane.Raycast(ray, out var enter)) { point = ray.GetPoint(enter); return true; }
-            point = Vector3.zero; return false;
+            if (_ghost != null) Destroy(_ghost.gameObject);
+            _ghost = null;
+            _ghostCard = null;
+            if (_ghostName != null) _ghostName.gameObject.SetActive(false);
+            if (_dragCard != null) _dragCard.gameObject.SetActive(false);
+            if (_placement != null) _placement.HideCursor();
+        }
+
+        bool OverTray(Vector2 screenPos) => screenPos.y < TrayHeight * _canvas.scaleFactor;
+
+        /// <summary>Where on the ground the finger points, kept inside the field.</summary>
+        bool GroundPoint(Vector2 screenPos, out Vector3 point)
+        {
+            point = Vector3.zero;
+            if (arenaCamera == null) return false;
+            var ray = arenaCamera.ScreenPointToRay(screenPos);
+            if (!new Plane(Vector3.up, Vector3.zero).Raycast(ray, out var enter)) return false;
+            point = ray.GetPoint(enter);
+            point.x = Mathf.Clamp(point.x, -ArenaController.HalfWidth + 0.3f, ArenaController.HalfWidth - 0.3f);
+            point.z = Mathf.Clamp(point.z, -ArenaController.HalfLength + 0.3f, ArenaController.HalfLength - 0.3f);
+            return true;
+        }
+
+        void Aim(Vector2 screenPos)
+        {
+            var card = SelectedCard;
+            if (card == null) return;
+            if (OverTray(screenPos))
+            {
+                // Back over the hand: carry the card itself.
+                HideAim();
+                _dragCard.sprite = _cardSlots[_selected].Art;
+                _dragCard.rectTransform.position = screenPos;
+                _dragCard.gameObject.SetActive(true);
+                return;
+            }
+            _dragCard.gameObject.SetActive(false);
+            if (!GroundPoint(screenPos, out var point)) return;
+
+            if (_ghost == null || _ghostCard != card)
+            {
+                if (_ghost != null) Destroy(_ghost.gameObject);
+                _ghost = PlacementGhost.Create(card);
+                _ghostCard = card;
+            }
+            bool valid = ArenaController.I != null && ArenaController.I.IsValidPlacement(Team.Player, point, card);
+            _ghost.Move(point, valid);
+            _placement.SetCursor(point, valid);
+
+            _ghostName.gameObject.SetActive(true);
+            _ghostName.text = card.displayName;
+            _ghostName.rectTransform.position = (Vector2)arenaCamera.WorldToScreenPoint(point + Vector3.up * _ghost.LabelHeight);
+        }
+
+        void TryPlace(Vector2 screenPos)
+        {
+            var match = MatchManager.I;
+            var card = SelectedCard;
+            bool overTray = OverTray(screenPos);
+            HideAim();
+            if (match == null || card == null || overTray) return; // card goes back to the hand, still selected
+            if (!GroundPoint(screenPos, out var point)) return;
+
+            if (match.Phase == MatchPhase.Countdown) Say("Бой ещё не начался");
+            else if (!ArenaController.I.IsValidPlacement(Team.Player, point, card)) Say("Сюда ставить нельзя");
+            else if (match.PlayerElixir.Current < card.elixirCost - 0.001f) Say("Не хватает эликсира");
+            else if (match.TryDeployPlayer(_selected, point)) Deselect();
+        }
+
+        void Say(string text)
+        {
+            _message.text = text;
+            _messageTime = 1.2f;
+            AudioManager.PlayOneShot("ui_tab", Vector3.zero);
         }
 
         public void ShowEndScreen(bool won, int crowns, int enemyCrowns, int trophyDelta)
         {
+            Deselect();
             if (_endScreen != null) Destroy(_endScreen);
             var dim = UIFactory.MakePanel(transform, "EndScreen", new Color(0, 0, 0, 0.85f));
             _endScreen = dim.gameObject;
