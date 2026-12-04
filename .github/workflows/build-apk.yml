@@ -1,9 +1,6 @@
 name: Build Android APK
 
 on:
-  # Manual-only for now: GameCI Unity build needs a Personal license .ulf
-  # uploaded as UNITY_LICENSE secret (see https://game.ci/docs/github/activation).
-  # Until that's set up, building locally and attaching the APK to the PR.
   workflow_dispatch:
 
 permissions:
@@ -51,11 +48,19 @@ jobs:
           allowDirtyBuild: true
           buildMethod: TrashRoyale.EditorTools.BuildScript.BuildAndroid
 
+      - name: Find generated APKs
+        run: |
+          echo "Searching for APK files..."
+          find . -maxdepth 5 -name "*.apk" -not -path "./Library/*" -not -path "./Temp/*"
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: TrashRoyale-Android
-          path: build/Android/*.apk
+          path: |
+            **/*.apk
+            !Library/**
+            !Temp/**
           if-no-files-found: error
 
       - name: Attach APK to PR
@@ -65,10 +70,22 @@ jobs:
           script: |
             const fs = require('fs');
             const path = require('path');
-            const dir = 'build/Android';
-            if (fs.existsSync(dir)) {
-              const apks = fs.readdirSync(dir).filter(f => f.endsWith('.apk'));
-              if (apks.length > 0) {
-                console.log('APK ready:', apks);
+
+            function findApks(dir) {
+              let results = [];
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                if (entry.name === 'Library' || entry.name === 'Temp' || entry.name === '.git') continue;
+                const fullPath = path.join(dir, entry.name);
+                if (entry.isDirectory()) {
+                  results = results.concat(findApks(fullPath));
+                } else if (entry.name.endsWith('.apk')) {
+                  results.push(fullPath);
+                }
               }
+              return results;
+            }
+
+            const apks = findApks('.');
+            if (apks.length > 0) {
+              console.log('APK ready:', apks);
             }
